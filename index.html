@@ -203,7 +203,7 @@ const unfin=d=>!!d&&(d.exam?!d.fin:d.i<d.items.length);
 const answered=d=>d.items.filter(t=>t.p!==null).length;
 // practice mode: a missed question is queued again (rep) until answered correctly; the score counts first tries only
 const base=d=>d.items.filter(t=>!t.rep);
-const stat=()=>{const b=base(S),dn=b.filter(t=>t.p!==null),ok=dn.filter(t=>t.p===0).length;return{total:b.length,seen:dn.length,ok,bad:dn.length-ok,mast:S.items.filter(t=>t.p===0).length}};
+const stat=()=>{const b=base(S),seen=b.filter(t=>t.p!==null).length,mast=S.items.filter(t=>t.p===0).length;return{total:b.length,ok:mast,bad:seen-mast,mast}}; // a corrected question moves from bad to ok
 const topUI=()=>{const s=stat(),it=S.items[S.i];$('pos').textContent=it.rep?'Қайталау':`${base({items:S.items.slice(0,S.i+1)}).length} / ${s.total}`;$('tally').textContent=`Дұрыс: ${s.ok} · Қате: ${s.bad}`;$('prog').style.width=s.mast/s.total*100+'%'};
 const prog=d=>d.exam?`${answered(d)} / ${d.items.length} жауап`:`${base(d).filter(t=>t.p!==null).length} / ${base(d).length}`;
 const ordUI=()=>{const r=document.querySelector('input[name=blk]:checked');$('ordg').hidden=!!r&&r.value==='r'};
