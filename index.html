@@ -157,7 +157,7 @@ button{transition:transform .15s,background .2s}button:active{transform:scale(.9
 <p class="crumb" id="rcrumb"></p>
 <h2>Нәтиже</h2>
 <div class="score"><b id="pct"></b><span id="sum"></span></div>
-<div class="row"><button class="go" id="again">Қайта бастау</button><button class="ghost" id="redo">Қателерді қайталау</button><button class="ghost home">Басты бет</button></div>
+<div class="row"><button class="go" id="again">Қайта бастау</button><button class="ghost home">Басты бет</button></div>
 <div class="mist" id="mist"></div>
 </section>
 </main>
@@ -318,7 +318,6 @@ function results(){
   if(pc>=70&&!RM)confetti();
   if(S.exam){const u=done.filter(t=>t.p===null).length;$('sum').innerHTML=`<b style="font-size:22px;color:var(--ink)">Балл: ${ok} / ${done.length}</b><br>Дұрыс: ${ok} · Қате: ${done.length-ok-u}${u?` · Жауапсыз: ${u}`:''}`}
   else $('sum').textContent=`${done.length} сұрақтың ${ok}-іне бірінші реттен дұрыс жауап бердіңіз`;
-  $('redo').hidden=!bad.length;
   $('mist').innerHTML=bad.length?'<h2>Қателер</h2>'+bad.map((t,i)=>{const x=sub.byN[t.n];return`<div style="--i:${Math.min(i,15)}"><div><b>№ ${x.n}.</b> ${qHTML(x)}</div><p class="y">Сіздің жауабыңыз: ${t.p===null?'жауап берілмеген':oHTML(x,t.p)}</p><p class="c">Дұрыс: ${oHTML(x,0)}</p></div>`}).join(''):'<p>Қате жоқ. Тамаша!</p>';
 }
 $('subjects').onclick=e=>{const b=e.target.closest('.subj');if(b)openSubj(b.dataset.s)};
@@ -344,7 +343,6 @@ $('quit').onclick=()=>{S.items=S.items.filter(t=>t.p!==null);S.i=S.items.length;
 for(const b of document.querySelectorAll('.home'))b.onclick=goHome;
 $('logo').onclick=goHome;
 $('again').onclick=()=>{S=null;try{localStorage.removeItem(key(sub.id))}catch(e){}openSubj(sub.id)};
-$('redo').onclick=()=>begin(shuf(base(S).filter(t=>t.p!==0&&(S.exam||t.p!==null)).map(t=>t.n)));
 addEventListener('keydown',e=>{
   if($('quiz').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
   if(busy){if(skip&&(e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();skip()}else if(e.key==='Enter'||e.key===' ')e.preventDefault();return}
