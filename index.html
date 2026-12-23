@@ -136,7 +136,7 @@ button{transition:transform .15s,background .2s}button:active{transform:scale(.9
 <input type="radio" name="ord" id="o-s" value="s"><label for="o-s">Нөмір бойынша</label>
 </div></div>
 <div class="row"><button class="go" id="begin">Бастау</button><button class="ghost home">Басты бет</button></div>
-<p class="note">Дұрыс жауапқа «Маладес!» деген дыбыс, қатеге басқа дыбыс шығады. Пернетақта: 1–5 немесе A–E жауап таңдайды, Enter келесі сұраққа өтеді. Жауап нұсқалары әр жолы араласып шығады. Қате кеткен сұрақ дұрыс жауап бергенше қайта келіп тұрады (экзамен режимінен басқа).</p>
+<p class="note">Дұрыс жауапқа «Маладес!» деген дыбыс, қатеге басқа дыбыс шығады. Пернетақта: 1–5 немесе A–E жауап таңдайды, Enter келесі сұраққа өтеді. Жауап нұсқалары әр жолы араласып шығады. Қате кеткен сұрақ 10–15 сұрақтан кейін бір рет қайта келеді (экзамен режимінен басқа).</p>
 </section>
 
 <section id="quiz" hidden>
@@ -201,10 +201,10 @@ const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
 
 const unfin=d=>!!d&&(d.exam?!d.fin:d.i<d.items.length);
 const answered=d=>d.items.filter(t=>t.p!==null).length;
-// practice mode: a missed question is queued again (rep) until answered correctly; the score counts first tries only
+// practice mode: a missed question returns once (rep), 10-15 questions later or at the end; the score counts first tries only
 const base=d=>d.items.filter(t=>!t.rep);
-const stat=()=>{const b=base(S),seen=b.filter(t=>t.p!==null).length,mast=S.items.filter(t=>t.p===0).length;return{total:b.length,ok:mast,bad:seen-mast,mast}}; // a corrected question moves from bad to ok
-const topUI=()=>{const s=stat(),it=S.items[S.i];$('pos').textContent=it.rep?'Қайталау':`${base({items:S.items.slice(0,S.i+1)}).length} / ${s.total}`;$('tally').textContent=`Дұрыс: ${s.ok} · Қате: ${s.bad}`;$('prog').style.width=s.mast/s.total*100+'%'};
+const stat=()=>{const b=base(S),seen=b.filter(t=>t.p!==null).length,mast=S.items.filter(t=>t.p===0).length;return{total:b.length,ok:mast,bad:seen-mast,closed:new Set(S.items.filter(t=>t.p===0||t.rep&&t.p!==null).map(t=>t.n)).size}}; // a corrected question moves from bad to ok
+const topUI=()=>{const s=stat(),it=S.items[S.i];$('pos').textContent=it.rep?'Қайталау':`${base({items:S.items.slice(0,S.i+1)}).length} / ${s.total}`;$('tally').textContent=`Дұрыс: ${s.ok} · Қате: ${s.bad}`;$('prog').style.width=s.closed/s.total*100+'%'};
 const prog=d=>d.exam?`${answered(d)} / ${d.items.length} жауап`:`${base(d).filter(t=>t.p!==null).length} / ${base(d).length}`;
 const ordUI=()=>{const r=document.querySelector('input[name=blk]:checked');$('ordg').hidden=!!r&&r.value==='r'};
 function homeUI(){
@@ -275,7 +275,7 @@ function paint(){
   }
   const fb=$('fb');
   fb.className='fb'+(a?(it.p===0?' ok':' bad'):'');
-  fb.innerHTML=a?(it.p===0?'Дұрыс!':'Қате. Дұрыс жауап: '+oHTML(x,0)+'<small class="back">↻ Бұл сұрақ кейінірек қайта келеді</small>'):'';
+  fb.innerHTML=a?(it.p===0?'Дұрыс!':'Қате. Дұрыс жауап: '+oHTML(x,0)+(it.rep?'':'<small class="back">↻ Бұл сұрақ кейінірек бір рет қайта келеді</small>')):'';
   $('next').disabled=!a;
   $('next').textContent=S.i===S.items.length-1?'Нәтижені көру':'Келесі';
   if(a)$('next').focus();
@@ -283,7 +283,7 @@ function paint(){
 function pick(k){if(busy)return;const it=S.items[S.i];
   if(S.exam){it.p=k;save();paint();const n=answered(S);$('tally').textContent=`Жауап берілді: ${n} / ${S.items.length}`;$('prog').style.width=(n/S.items.length*100)+'%';const nb=$('nav').children[S.i];if(nb)nb.classList.add('done');return}
   if(it.p!==null)return;it.p=k;
-  if(k!==0){const at=Math.min(S.items.length,S.i+4+Math.floor(Math.random()*3));S.items.splice(at,0,{n:it.n,o:shuf(it.o),p:null,rep:true})}
+  if(k!==0&&!it.rep){let last=-1;S.items.forEach((t,j)=>{if(t.rep&&j>S.i)last=j});const at=Math.min(S.items.length,Math.max(last+1,S.i+11+Math.floor(Math.random()*6)));S.items.splice(at,0,{n:it.n,o:shuf(it.o),p:null,rep:true})}
   save();paint();play(k===0?'ok':'bad');topUI()}
 let busy=false;
 // full-screen announcement before a missed question returns; tap or key skips the wait
