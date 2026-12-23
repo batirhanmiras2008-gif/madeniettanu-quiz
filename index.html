@@ -37,7 +37,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .q{font-size:clamp(18px,2.6vw,22px);font-weight:600;line-height:1.35;margin:0 0 18px}
 .opts{display:grid;gap:10px}
 .opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:transparent;color:var(--ink);border:2px solid var(--line);font-weight:500;padding:12px 14px}
-.opt:hover:not(:disabled){border-color:var(--acc)}
+@media(hover:hover){.opt:hover:not(:disabled){border-color:var(--acc)}}
+.go:disabled,.ghost:disabled{opacity:.45;cursor:default}
 .opt span{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:14px;font-weight:700}
 .opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.ok span{background:var(--ok);color:#fff}
 .opt.bad{border-color:var(--bad);background:var(--badbg)}.opt.bad span{background:var(--bad);color:#fff}
@@ -102,6 +103,15 @@ button{transition:transform .15s,background .2s}button:active{transform:scale(.9
 @media(max-width:560px){.nav{gap:4px}.nav button{width:calc((100% - 36px) / 10);min-height:34px;font-size:12px;border-radius:8px}}
 .rep{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;padding:2px 10px;margin-left:6px;font-size:13px}
 .back{display:block;color:var(--soft);font-weight:500;font-size:14px;margin-top:4px}
+.again{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#e2553a;color:#fff;cursor:pointer;animation:wipein .35s cubic-bezier(.7,0,.2,1) both}
+.again.bye{animation:wipeout .35s cubic-bezier(.7,0,.2,1) both}
+.again svg{width:96px;height:96px;animation:turn .9s .25s cubic-bezier(.3,.8,.3,1) both}
+.again b{font:700 clamp(28px,8vw,56px)/1.1 Unbounded,Inter,sans-serif;animation:rise .4s .25s both}
+.again span{font-size:18px;font-weight:600;animation:rise .4s .38s both}
+@keyframes wipein{from{transform:translateX(100%)}to{transform:none}}
+@keyframes wipeout{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes turn{from{transform:rotate(-360deg) scale(.4)}to{transform:none}}
+.card.isrep{box-shadow:0 0 0 4px var(--acc),0 10px 30px #0003}
 .crumb{color:var(--soft);font-weight:600;font-size:14px;margin:0 0 4px}
 </style>
 </head>
@@ -244,6 +254,7 @@ function render(){
   $('tally').textContent=E?`Жауап берілді: ${done.length} / ${S.items.length}`:`Дұрыс: ${ok} · Қате: ${done.length-ok}`;
   $('prog').style.width=((E?done.length:S.i)/S.items.length*100)+'%';
   if(!E)topUI();
+  $('qw').closest('.card').classList.toggle('isrep',!!it.rep);
   if(E)$('nav').innerHTML=S.items.map((t,j)=>`<button data-j="${j}" class="${t.p!==null?'done':''}${j===S.i?' cur':''}" aria-label="${j+1}-сұрақ"${j===S.i?' aria-current="true"':''}>${j+1}</button>`).join('');
   $('qn').innerHTML=`№ ${x.n} · ${esc(sub.tag(x.n))}${it.rep?' <span class="rep">↻ Қате кеткен сұрақ</span>':''}`;
   $('q').innerHTML=qHTML(x);
@@ -269,14 +280,24 @@ function paint(){
   $('next').textContent=S.i===S.items.length-1?'Нәтижені көру':'Келесі';
   if(a)$('next').focus();
 }
-function pick(k){const it=S.items[S.i];
+function pick(k){if(busy)return;const it=S.items[S.i];
   if(S.exam){it.p=k;save();paint();const n=answered(S);$('tally').textContent=`Жауап берілді: ${n} / ${S.items.length}`;$('prog').style.width=(n/S.items.length*100)+'%';const nb=$('nav').children[S.i];if(nb)nb.classList.add('done');return}
   if(it.p!==null)return;it.p=k;
   if(k!==0){const at=Math.min(S.items.length,S.i+4+Math.floor(Math.random()*3));S.items.splice(at,0,{n:it.n,o:shuf(it.o),p:null,rep:true})}
   save();paint();play(k===0?'ok':'bad');topUI()}
 let busy=false;
+// full-screen announcement before a missed question returns; tap or key skips the wait
+let skip=null;
+function announce(mid){
+  const o=document.createElement('div');o.className='again';o.setAttribute('role','status');
+  o.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v5h-5"/></svg><b>Қате кеткен сұрақ</b><span>Қайтадан жауап беріп көріңіз</span>';
+  document.body.appendChild(o);busy=true;let t;
+  const end=()=>{if(!skip)return;skip=null;clearTimeout(t);o.classList.add('bye');setTimeout(()=>{o.remove();busy=false},RM?0:350)};
+  setTimeout(()=>{mid();busy=true;skip=end;o.onclick=end;t=setTimeout(end,1300)},RM?0:380);
+}
 function next(){if(S.exam){jump(S.i+1);return}if(busy||S.items[S.i].p===null)return;
   const go=()=>{S.i++;save();$('qw').classList.remove('out');busy=false;render();const c=$('qw').closest('.card');c.classList.remove('in');void c.offsetWidth;c.classList.add('in')};
+  const nx=S.items[S.i+1];if(nx&&nx.rep){announce(go);return}
   if(RM){go();return}busy=true;$('qw').classList.add('out');setTimeout(go,220)}
 function jump(j){if(busy||!S||j<0||j>=S.items.length||j===S.i)return;
   const go=()=>{S.i=j;save();$('qw').classList.remove('out');busy=false;render();const c=$('qw').closest('.card');c.classList.remove('in');void c.offsetWidth;c.classList.add('in')};
@@ -326,6 +347,7 @@ $('again').onclick=()=>{S=null;try{localStorage.removeItem(key(sub.id))}catch(e)
 $('redo').onclick=()=>begin(shuf(base(S).filter(t=>t.p!==0&&(S.exam||t.p!==null)).map(t=>t.n)));
 addEventListener('keydown',e=>{
   if($('quiz').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(busy){if(skip&&(e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();skip()}else if(e.key==='Enter'||e.key===' ')e.preventDefault();return}
   const k=e.key.toUpperCase();let j='12345'.indexOf(k);if(j<0)j=L.indexOf(k);if(j<0)j='ФИСВУ'.indexOf(k);
   if(j>=0&&k.length===1){const b=$('opts').children[j];if(b)pick(+b.dataset.k)}
   else if(S&&S.exam&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();jump(S.i+(e.key==='ArrowLeft'?-1:1))}
