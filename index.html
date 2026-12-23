@@ -99,6 +99,8 @@ button{transition:transform .15s,background .2s}button:active{transform:scale(.9
 .nav button.cur{outline:3px solid var(--acc);outline-offset:1px}
 .opt.sel{border-color:var(--acc);background:light-dark(#fff1ec,#3a2620)}.opt.sel span{background:var(--acc);color:#fff}
 @media(max-width:560px){.nav{gap:4px}.nav button{width:calc((100% - 36px) / 10);min-height:34px;font-size:12px;border-radius:8px}}
+.rep{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;padding:2px 10px;margin-left:6px;font-size:13px}
+.back{display:block;color:var(--soft);font-weight:500;font-size:14px;margin-top:4px}
 .crumb{color:var(--soft);font-weight:600;font-size:14px;margin:0 0 4px}
 </style>
 </head>
@@ -123,7 +125,7 @@ button{transition:transform .15s,background .2s}button:active{transform:scale(.9
 <input type="radio" name="ord" id="o-s" value="s"><label for="o-s">Нөмір бойынша</label>
 </div></div>
 <div class="row"><button class="go" id="begin">Бастау</button><button class="ghost home">Басты бет</button></div>
-<p class="note">Дұрыс жауапқа «Маладес!» деген дыбыс, қатеге басқа дыбыс шығады. Пернетақта: 1–5 немесе A–E жауап таңдайды, Enter келесі сұраққа өтеді. Жауап нұсқалары әр жолы араласып шығады.</p>
+<p class="note">Дұрыс жауапқа «Маладес!» деген дыбыс, қатеге басқа дыбыс шығады. Пернетақта: 1–5 немесе A–E жауап таңдайды, Enter келесі сұраққа өтеді. Жауап нұсқалары әр жолы араласып шығады. Қате кеткен сұрақ дұрыс жауап бергенше қайта келіп тұрады (экзамен режимінен басқа).</p>
 </section>
 
 <section id="quiz" hidden>
@@ -189,7 +191,11 @@ const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
 
 const unfin=d=>!!d&&(d.exam?!d.fin:d.i<d.items.length);
 const answered=d=>d.items.filter(t=>t.p!==null).length;
-const prog=d=>d.exam?`${answered(d)} / ${d.items.length} жауап`:`${d.i} / ${d.items.length}`;
+// practice mode: a missed question is queued again (rep) until answered correctly; the score counts first tries only
+const base=d=>d.items.filter(t=>!t.rep);
+const stat=()=>{const b=base(S),dn=b.filter(t=>t.p!==null),ok=dn.filter(t=>t.p===0).length;return{total:b.length,seen:dn.length,ok,bad:dn.length-ok,mast:S.items.filter(t=>t.p===0).length}};
+const topUI=()=>{const s=stat(),it=S.items[S.i];$('pos').textContent=it.rep?'Қайталау':`${base({items:S.items.slice(0,S.i+1)}).length} / ${s.total}`;$('tally').textContent=`Дұрыс: ${s.ok} · Қате: ${s.bad}`;$('prog').style.width=s.mast/s.total*100+'%'};
+const prog=d=>d.exam?`${answered(d)} / ${d.items.length} жауап`:`${base(d).filter(t=>t.p!==null).length} / ${base(d).length}`;
 const ordUI=()=>{const r=document.querySelector('input[name=blk]:checked');$('ordg').hidden=!!r&&r.value==='r'};
 function homeUI(){
   $('subjects').innerHTML=SUBJ.map((s,i)=>{const d=load(s.id),p=unfin(d)?` · жалғасы бар: ${prog(d)}`:'';
@@ -237,8 +243,9 @@ function render(){
   $('pos').textContent=`${S.i+1} / ${S.items.length}`;
   $('tally').textContent=E?`Жауап берілді: ${done.length} / ${S.items.length}`:`Дұрыс: ${ok} · Қате: ${done.length-ok}`;
   $('prog').style.width=((E?done.length:S.i)/S.items.length*100)+'%';
+  if(!E)topUI();
   if(E)$('nav').innerHTML=S.items.map((t,j)=>`<button data-j="${j}" class="${t.p!==null?'done':''}${j===S.i?' cur':''}" aria-label="${j+1}-сұрақ"${j===S.i?' aria-current="true"':''}>${j+1}</button>`).join('');
-  $('qn').textContent=`№ ${x.n} · ${sub.tag(x.n)}`;
+  $('qn').innerHTML=`№ ${x.n} · ${esc(sub.tag(x.n))}${it.rep?' <span class="rep">↻ Қате кеткен сұрақ</span>':''}`;
   $('q').innerHTML=qHTML(x);
   $('opts').innerHTML=it.o.map((k,j)=>`<button class="opt" style="--i:${j}" data-k="${k}"><span>${L[j]}</span>${x.oi?oHTML(x,k):`<div>${oHTML(x,k)}</div>`}</button>`).join('');
   for(const d of[1,-1]){const nx=S.items[S.i+d];if(nx)preload(sub.byN[nx.n])}
@@ -257,15 +264,16 @@ function paint(){
   }
   const fb=$('fb');
   fb.className='fb'+(a?(it.p===0?' ok':' bad'):'');
-  fb.innerHTML=a?(it.p===0?'Дұрыс!':'Қате. Дұрыс жауап: '+oHTML(x,0)):'';
+  fb.innerHTML=a?(it.p===0?'Дұрыс!':'Қате. Дұрыс жауап: '+oHTML(x,0)+'<small class="back">↻ Бұл сұрақ кейінірек қайта келеді</small>'):'';
   $('next').disabled=!a;
   $('next').textContent=S.i===S.items.length-1?'Нәтижені көру':'Келесі';
   if(a)$('next').focus();
 }
 function pick(k){const it=S.items[S.i];
   if(S.exam){it.p=k;save();paint();const n=answered(S);$('tally').textContent=`Жауап берілді: ${n} / ${S.items.length}`;$('prog').style.width=(n/S.items.length*100)+'%';const nb=$('nav').children[S.i];if(nb)nb.classList.add('done');return}
-  if(it.p!==null)return;it.p=k;save();paint();play(k===0?'ok':'bad');
-  const done=S.items.filter(t=>t.p!==null),ok=done.filter(t=>t.p===0).length;$('tally').textContent=`Дұрыс: ${ok} · Қате: ${done.length-ok}`}
+  if(it.p!==null)return;it.p=k;
+  if(k!==0){const at=Math.min(S.items.length,S.i+4+Math.floor(Math.random()*3));S.items.splice(at,0,{n:it.n,o:shuf(it.o),p:null,rep:true})}
+  save();paint();play(k===0?'ok':'bad');topUI()}
 let busy=false;
 function next(){if(S.exam){jump(S.i+1);return}if(busy||S.items[S.i].p===null)return;
   const go=()=>{S.i++;save();$('qw').classList.remove('out');busy=false;render();const c=$('qw').closest('.card');c.classList.remove('in');void c.offsetWidth;c.classList.add('in')};
@@ -283,12 +291,12 @@ function confetti(){const C=['#ff7a59','#ffd84a','#4cd48a','#fff','#6ad0c8'];
 function results(){
   show('res');
   $('rcrumb').textContent=sub.name;
-  const done=S.exam?S.items:S.items.filter(t=>t.p!==null),ok=done.filter(t=>t.p===0).length,bad=done.filter(t=>t.p!==0);
+  const done=S.exam?S.items:base(S).filter(t=>t.p!==null),ok=done.filter(t=>t.p===0).length,bad=done.filter(t=>t.p!==0);
   const pc=done.length?Math.round(ok/done.length*100):0;
   if(RM)$('pct').textContent=pc+'%';else{const t0=performance.now();const step=n=>{const f=Math.min(1,(n-t0)/900),e=1-(1-f)**3;$('pct').textContent=Math.round(pc*e)+'%';if(f<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
   if(pc>=70&&!RM)confetti();
   if(S.exam){const u=done.filter(t=>t.p===null).length;$('sum').innerHTML=`<b style="font-size:22px;color:var(--ink)">Балл: ${ok} / ${done.length}</b><br>Дұрыс: ${ok} · Қате: ${done.length-ok-u}${u?` · Жауапсыз: ${u}`:''}`}
-  else $('sum').textContent=`${done.length} сұрақтың ${ok}-іне дұрыс жауап бердіңіз`;
+  else $('sum').textContent=`${done.length} сұрақтың ${ok}-іне бірінші реттен дұрыс жауап бердіңіз`;
   $('redo').hidden=!bad.length;
   $('mist').innerHTML=bad.length?'<h2>Қателер</h2>'+bad.map((t,i)=>{const x=sub.byN[t.n];return`<div style="--i:${Math.min(i,15)}"><div><b>№ ${x.n}.</b> ${qHTML(x)}</div><p class="y">Сіздің жауабыңыз: ${t.p===null?'жауап берілмеген':oHTML(x,t.p)}</p><p class="c">Дұрыс: ${oHTML(x,0)}</p></div>`}).join(''):'<p>Қате жоқ. Тамаша!</p>';
 }
@@ -315,7 +323,7 @@ $('quit').onclick=()=>{S.items=S.items.filter(t=>t.p!==null);S.i=S.items.length;
 for(const b of document.querySelectorAll('.home'))b.onclick=goHome;
 $('logo').onclick=goHome;
 $('again').onclick=()=>{S=null;try{localStorage.removeItem(key(sub.id))}catch(e){}openSubj(sub.id)};
-$('redo').onclick=()=>begin(shuf(S.items.filter(t=>t.p!==0&&(S.exam||t.p!==null)).map(t=>t.n)));
+$('redo').onclick=()=>begin(shuf(base(S).filter(t=>t.p!==0&&(S.exam||t.p!==null)).map(t=>t.n)));
 addEventListener('keydown',e=>{
   if($('quiz').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toUpperCase();let j='12345'.indexOf(k);if(j<0)j=L.indexOf(k);if(j<0)j='ФИСВУ'.indexOf(k);
